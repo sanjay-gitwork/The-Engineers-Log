@@ -1,5 +1,4 @@
 import type { Config } from "tailwindcss";
-import typography from "@tailwindcss/typography";
 
 const config: Config = {
   darkMode: "class",
@@ -43,16 +42,9 @@ const config: Config = {
       maxWidth: {
         prose: "72ch",
       },
-      typography: {
-        DEFAULT: {
-          css: {
-            maxWidth: "72ch",
-          },
-        },
-      },
     },
   },
-  plugins: [typography],
+  plugins: [],
 };
 
 export default config;

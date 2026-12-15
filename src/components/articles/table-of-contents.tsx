@@ -30,26 +30,49 @@ export function TableOfContents({
 
     if (elements.length === 0) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveId(entry.target.id);
-            break;
-          }
+    let rafId: number | null = null;
+
+    const updateActiveHeading = () => {
+      rafId = null;
+      const offsetTop = 120;
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+
+      if (atBottom) {
+        const lastEl = elements[elements.length - 1];
+        if (lastEl) {
+          setActiveId(lastEl.id);
+          return;
         }
-      },
-      {
-        rootMargin: "-90px 0px -65% 0px",
-        threshold: 0,
-      },
-    );
+      }
 
-    for (const el of elements) {
-      observer.observe(el);
-    }
+      let currentId = elements[0]?.id ?? "";
+      for (const el of elements) {
+        if (el.getBoundingClientRect().top <= offsetTop) {
+          currentId = el.id;
+        } else {
+          break;
+        }
+      }
+      setActiveId(currentId);
+    };
 
-    return () => observer.disconnect();
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateActiveHeading);
+    };
+
+    updateActiveHeading();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, [headings]);
 
   if (headings.length === 0) {

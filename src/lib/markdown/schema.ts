@@ -1,11 +1,19 @@
 import { z } from "zod";
 
-const dateStringSchema = z
-  .string()
-  .trim()
-  .refine((val) => !Number.isNaN(Date.parse(val)), {
-    message: "Must be a valid date string (e.g. '2026-12-01')",
-  });
+const dateStringSchema = z.preprocess(
+  (val) =>
+    val instanceof Date && !Number.isNaN(val.getTime())
+      ? val.toISOString().slice(0, 10)
+      : val,
+  z
+    .string()
+    .trim()
+    .refine((val) => !Number.isNaN(Date.parse(val)), {
+      message: "Must be a valid date string (e.g. '2026-12-01')",
+    }),
+);
+
+const categoryNameRegex = /^[A-Za-z0-9][A-Za-z0-9 .+/&-]*$/;
 
 export const articleFrontmatterSchema = z.object({
   title: z
@@ -24,27 +32,26 @@ export const articleFrontmatterSchema = z.object({
   category: z
     .string()
     .trim()
-    .min(2, "Category is required")
-    .regex(/^[A-Za-z0-9]+$/, "Category must be a single word (letters and numbers only)"),
+    .min(1, "Category is required")
+    .max(60, "Category must be 60 characters or fewer")
+    .regex(
+      categoryNameRegex,
+      "Category must start with a letter or number and use valid topic characters",
+    ),
   subcategory: z
     .string()
     .trim()
-    .min(2, "Subcategory must be at least 2 characters")
-    .regex(/^[A-Za-z0-9]+$/, "Subcategory must be a single word (letters and numbers only)")
+    .min(1, "Subcategory must be at least 1 character")
+    .max(60, "Subcategory must be 60 characters or fewer")
+    .regex(
+      categoryNameRegex,
+      "Subcategory must start with a letter or number and use valid topic characters",
+    )
     .optional(),
   tags: z
     .array(z.string().trim().min(1))
     .min(1, "At least one tag is required")
     .max(10, "Maximum 10 tags allowed"),
-  cover: z
-    .string()
-    .trim()
-    .refine(
-      (val) => val.startsWith("/") || val.startsWith("http://") || val.startsWith("https://"),
-      "Cover must be a root-relative path (/images/...) or an http(s) URL",
-    )
-    .optional(),
-  coverAlt: z.string().trim().optional(),
   featured: z.boolean().default(false),
   readingTime: z.union([z.literal("auto"), z.number().positive(), z.string()]).default("auto"),
   slug: z

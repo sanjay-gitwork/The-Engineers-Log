@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { cache } from "react";
-import { CATEGORY_DESCRIPTIONS, siteConfig } from "@/config/site";
+import { CATEGORY_DESCRIPTIONS, CATEGORY_TAXONOMY, siteConfig } from "@/config/site";
+import {
+  collectMarkdownFiles,
+  inferTaxonomyFromRelativePath,
+} from "@/lib/markdown/files";
 import {
   articleFrontmatterSchema,
   authorProfileSchema,
@@ -23,25 +27,6 @@ import type {
 const CONTENT_DIR = path.join(process.cwd(), "content");
 const ARTICLES_DIR = path.join(CONTENT_DIR, "articles");
 const AUTHORS_DIR = path.join(CONTENT_DIR, "authors");
-const PUBLIC_DIR = path.join(process.cwd(), "public");
-
-function resolveCoverImage(cover: string | undefined, fileName: string): string | undefined {
-  if (!cover) return undefined;
-  if (cover.startsWith("http://") || cover.startsWith("https://")) {
-    return cover;
-  }
-
-  const normalized = cover.replace(/^\/+/, "");
-  const fullPath = path.join(PUBLIC_DIR, normalized);
-  if (fs.existsSync(fullPath)) {
-    return cover;
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    console.warn(`[content] Missing cover image "${cover}" referenced in "${fileName}". Falling back to editorial placeholder.`);
-  }
-  return undefined;
-}
 
 export const getAllAuthors = cache((): AuthorProfile[] => {
   if (!fs.existsSync(AUTHORS_DIR)) {
@@ -85,17 +70,13 @@ const loadAllArticleEntries = cache((): ParsedMarkdownEntry[] => {
     return [];
   }
 
-  const files = fs
-    .readdirSync(ARTICLES_DIR)
-    .filter((file) => file.endsWith(".md"))
-    .sort();
-
+  const files = collectMarkdownFiles(ARTICLES_DIR);
   const authors = getAllAuthors();
   const seenSlugs = new Map<string, string>();
   const entries: ParsedMarkdownEntry[] = [];
 
   for (const fileName of files) {
-    const filePath = path.join(ARTICLES_DIR, fileName);
+    const filePath = path.join(ARTICLES_DIR, ...fileName.split("/"));
     const rawFile = fs.readFileSync(filePath, "utf8");
 
     let parsed: matter.GrayMatterFile<string>;
@@ -106,13 +87,25 @@ const loadAllArticleEntries = cache((): ParsedMarkdownEntry[] => {
       throw new Error(`Failed to parse YAML frontmatter in "${fileName}": ${message}`);
     }
 
-    const result = articleFrontmatterSchema.safeParse(parsed.data);
+    const inferred = inferTaxonomyFromRelativePath(fileName, CATEGORY_TAXONOMY, slugify);
+    const frontmatterInput = {
+      ...parsed.data,
+      ...(parsed.data?.category ? {} : inferred.category ? { category: inferred.category } : {}),
+      ...(parsed.data?.subcategory
+        ? {}
+        : inferred.subcategory
+          ? { subcategory: inferred.subcategory }
+          : {}),
+    };
+
+    const result = articleFrontmatterSchema.safeParse(frontmatterInput);
     if (!result.success) {
       throw new Error(formatFrontmatterErrors(fileName, result.error));
     }
 
     const fm = result.data;
-    const derivedSlug = fm.slug ?? slugify(fileName.replace(/\.md$/i, ""));
+    const baseName = path.posix.basename(fileName, ".md");
+    const derivedSlug = fm.slug ?? slugify(baseName);
     if (!derivedSlug) {
       throw new Error(`Could not derive a valid slug from filename "${fileName}".`);
     }
@@ -127,7 +120,6 @@ const loadAllArticleEntries = cache((): ParsedMarkdownEntry[] => {
 
     const readingTime = calculateReadingTime(parsed.content, fm.readingTime);
     const authorProfile = matchAuthor(fm.author, authors);
-    const resolvedCover = resolveCoverImage(fm.cover, fileName);
 
     const resolvedAuthor = authorProfile?.name ?? fm.author ?? siteConfig.defaultAuthor;
 
@@ -148,8 +140,6 @@ const loadAllArticleEntries = cache((): ParsedMarkdownEntry[] => {
         : {}),
       tags: fm.tags,
       tagSlugs: fm.tags.map((tag) => ({ name: tag, slug: slugify(tag) })),
-      cover: resolvedCover,
-      coverAlt: fm.coverAlt ?? `${fm.title} editorial cover`,
       featured: fm.featured,
       readingTime,
       canonicalUrl: fm.canonicalUrl,
@@ -172,16 +162,6 @@ const loadAllArticleEntries = cache((): ParsedMarkdownEntry[] => {
 
 export const getAllArticles = cache((): ArticleSummary[] => {
   return loadAllArticleEntries().map((entry) => entry.summary);
-});
-
-export const getFeaturedArticles = cache((limit: number = siteConfig.featuredCount): ArticleSummary[] => {
-  const articles = getAllArticles();
-  const featured = articles.filter((article) => article.featured);
-  if (featured.length >= limit) {
-    return featured.slice(0, limit);
-  }
-  const remaining = articles.filter((article) => !article.featured);
-  return [...featured, ...remaining].slice(0, limit);
 });
 
 export const getArticleBySlug = cache(async (slug: string): Promise<Article | null> => {
@@ -246,6 +226,17 @@ export const getRelatedArticles = cache((article: ArticleSummary, limit = 3): Ar
     .map((item) => item.candidate);
 });
 
+function compareAlphabetical(a: string, b: string): number {
+  return a.localeCompare(b, "en", { sensitivity: "base" });
+}
+
+function getCategoryDescription(categoryName: string): string {
+  return (
+    CATEGORY_DESCRIPTIONS[categoryName] ??
+    `In-depth engineering articles, guides, and architectural essays on ${categoryName}.`
+  );
+}
+
 export const getAllCategories = cache((): CategoryMeta[] => {
   const articles = getAllArticles();
   const map = new Map<
@@ -256,23 +247,40 @@ export const getAllCategories = cache((): CategoryMeta[] => {
     }
   >();
 
-  for (const article of articles) {
-    let entry = map.get(article.categorySlug);
+  const ensureCategory = (categoryName: string, categorySlug: string) => {
+    let entry = map.get(categorySlug);
     if (!entry) {
       entry = {
         meta: {
-          name: article.category,
-          slug: article.categorySlug,
-          description:
-            CATEGORY_DESCRIPTIONS[article.category] ??
-            `In-depth engineering articles, guides, and architectural essays on ${article.category}.`,
+          name: categoryName,
+          slug: categorySlug,
+          description: getCategoryDescription(categoryName),
           count: 0,
         },
         subMap: new Map<string, SubcategoryMeta>(),
       };
-      map.set(article.categorySlug, entry);
+      map.set(categorySlug, entry);
     }
+    return entry;
+  };
 
+  for (const defined of CATEGORY_TAXONOMY) {
+    const categorySlug = slugify(defined.name);
+    const entry = ensureCategory(defined.name, categorySlug);
+    for (const subName of defined.subcategories) {
+      const subSlug = slugify(subName);
+      if (!entry.subMap.has(subSlug)) {
+        entry.subMap.set(subSlug, {
+          name: subName,
+          slug: subSlug,
+          count: 0,
+        });
+      }
+    }
+  }
+
+  for (const article of articles) {
+    const entry = ensureCategory(article.category, article.categorySlug);
     entry.meta.count += 1;
 
     if (article.subcategory && article.subcategorySlug) {
@@ -292,11 +300,11 @@ export const getAllCategories = cache((): CategoryMeta[] => {
   return Array.from(map.values())
     .map(({ meta, subMap }) => ({
       ...meta,
-      subcategories: Array.from(subMap.values()).sort(
-        (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+      subcategories: Array.from(subMap.values()).sort((a, b) =>
+        compareAlphabetical(a.name, b.name),
       ),
     }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    .sort((a, b) => compareAlphabetical(a.name, b.name));
 });
 
 export const getArticlesByCategory = cache(

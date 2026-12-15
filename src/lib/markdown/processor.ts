@@ -200,6 +200,17 @@ function rehypeMermaidBlocks() {
   };
 }
 
+function getClassList(node: Element): string[] {
+  const raw = node.properties?.className ?? node.properties?.class;
+  if (Array.isArray(raw)) {
+    return raw.map(String);
+  }
+  if (typeof raw === "string") {
+    return raw.split(/\s+/).filter(Boolean);
+  }
+  return [];
+}
+
 function rehypeExtractHeadingsAndEnhance() {
   return (tree: Root, file: { data: Record<string, unknown> }) => {
     const headings: HeadingItem[] = [];
@@ -215,9 +226,7 @@ function rehypeExtractHeadingsAndEnhance() {
           node.properties = {
             ...node.properties,
             className: [
-              ...(Array.isArray(node.properties?.className)
-                ? (node.properties.className as string[])
-                : []),
+              ...getClassList(node),
               "editorial-heading",
             ],
           };
@@ -250,13 +259,86 @@ function rehypeExtractHeadingsAndEnhance() {
         };
       }
 
+      // Wrap Shiki <pre> blocks in header + copy button container at build time
+      if (node.tagName === "pre" && parent && typeof index === "number") {
+        const classNames = getClassList(node);
+        const alreadyWrapped =
+          parent.type === "element" &&
+          parent.tagName === "div" &&
+          getClassList(parent).includes("code-block-wrapper");
+
+        if (
+          (classNames.includes("shiki") || typeof node.properties?.["data-language"] === "string") &&
+          !alreadyWrapped
+        ) {
+          const lang =
+            typeof node.properties?.["data-language"] === "string"
+              ? node.properties["data-language"]
+              : "text";
+          const title =
+            typeof node.properties?.["data-title"] === "string"
+              ? node.properties["data-title"]
+              : undefined;
+
+          const metaChildren: Element[] = [
+            {
+              type: "element",
+              tagName: "span",
+              properties: { className: ["code-block-lang"] },
+              children: [{ type: "text", value: lang } satisfies Text],
+            },
+          ];
+
+          if (title) {
+            metaChildren.push({
+              type: "element",
+              tagName: "span",
+              properties: { className: ["code-block-title"] },
+              children: [{ type: "text", value: title } satisfies Text],
+            });
+          }
+
+          parent.children[index] = {
+            type: "element",
+            tagName: "div",
+            properties: { className: ["code-block-wrapper"] },
+            children: [
+              {
+                type: "element",
+                tagName: "div",
+                properties: { className: ["code-block-header"] },
+                children: [
+                  {
+                    type: "element",
+                    tagName: "div",
+                    properties: { className: ["code-block-meta"] },
+                    children: metaChildren,
+                  },
+                  {
+                    type: "element",
+                    tagName: "button",
+                    properties: {
+                      type: "button",
+                      className: ["code-copy-btn"],
+                      ariaLabel: `Copy ${lang} code snippet`,
+                    },
+                    children: [{ type: "text", value: "Copy" } satisfies Text],
+                  },
+                ],
+              },
+              node,
+            ],
+          };
+          return;
+        }
+      }
+
       // Wrap tables for clean horizontal scrolling
       if (node.tagName === "table" && parent && typeof index === "number") {
         const alreadyWrapped =
           parent.type === "element" &&
           parent.tagName === "div" &&
-          Array.isArray(parent.properties?.className) &&
-          (parent.properties.className as string[]).includes("table-scroll-wrapper");
+          getClassList(parent).includes("table-scroll-wrapper");
 
         if (!alreadyWrapped) {
           parent.children[index] = {
@@ -277,15 +359,30 @@ function rehypeExtractHeadingsAndEnhance() {
         };
       }
 
-      // External links open safely
+      // External links open safely (skip same-origin absolute links)
       if (node.tagName === "a") {
         const href = typeof node.properties?.href === "string" ? node.properties.href : "";
         if (href.startsWith("http://") || href.startsWith("https://")) {
-          node.properties = {
-            ...node.properties,
-            target: "_blank",
-            rel: ["noopener", "noreferrer"],
-          };
+          const fallbackSiteUrl =
+            process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+            (process.env.VERCEL_PROJECT_PRODUCTION_URL
+              ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+              : process.env.VERCEL_URL
+                ? `https://${process.env.VERCEL_URL}`
+                : "http://localhost:3000");
+          let isSameOrigin = false;
+          try {
+            isSameOrigin = new URL(href).origin === new URL(fallbackSiteUrl).origin;
+          } catch {
+            isSameOrigin = false;
+          }
+          if (!isSameOrigin) {
+            node.properties = {
+              ...node.properties,
+              target: "_blank",
+              rel: ["noopener", "noreferrer"],
+            };
+          }
         }
       }
     });

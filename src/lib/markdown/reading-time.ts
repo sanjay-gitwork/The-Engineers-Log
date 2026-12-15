@@ -14,6 +14,9 @@ export function calculateReadingTime(
 
   const proseText = markdownContent
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\$\$[\s\S]*?\$\$/g, " ")
+    .replace(/\$[^$\n]+\$/g, " ")
+    .replace(/<[^>]+>/g, " ")
     .replace(/`[^`]+`/g, " word ")
     .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")

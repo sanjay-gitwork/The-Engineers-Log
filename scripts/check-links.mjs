@@ -7,6 +7,11 @@ import remarkGfm from "remark-gfm";
 import remarkRehype from "remark-rehype";
 import rehypeSlug from "rehype-slug";
 import { visit } from "unist-util-visit";
+import { CATEGORY_TAXONOMY } from "../src/config/site.ts";
+import {
+  collectMarkdownFiles,
+  inferTaxonomyFromRelativePath,
+} from "../src/lib/markdown/files.ts";
 import { slugify } from "../src/lib/slugify.ts";
 
 const ARTICLES_DIR = path.join(process.cwd(), "content", "articles");
@@ -83,21 +88,34 @@ async function main() {
     }
   }
 
-  const files = fs.readdirSync(ARTICLES_DIR).filter((f) => f.endsWith(".md")).sort();
+  const files = collectMarkdownFiles(ARTICLES_DIR);
   const articleMap = new Map();
   const incomingLinks = new Map();
   const categorySlugs = new Set();
   const subcategoryPairs = new Set();
   const tagSlugs = new Set();
 
+  for (const cat of CATEGORY_TAXONOMY) {
+    const catSlug = slugify(cat.name);
+    categorySlugs.add(catSlug);
+    for (const sub of cat.subcategories) {
+      subcategoryPairs.add(`${catSlug}/${slugify(sub)}`);
+    }
+  }
+
   for (const fileName of files) {
-    const raw = fs.readFileSync(path.join(ARTICLES_DIR, fileName), "utf8");
+    const raw = fs.readFileSync(path.join(ARTICLES_DIR, ...fileName.split("/")), "utf8");
     const parsed = matter(raw);
     const fm = parsed.data ?? {};
-    const slug = fm.slug ?? slugify(fileName.replace(/\.md$/i, ""));
+    const slug = fm.slug ?? slugify(path.posix.basename(fileName, ".md"));
 
-    const catSlug = typeof fm.category === "string" ? slugify(fm.category) : "";
-    const subSlug = typeof fm.subcategory === "string" ? slugify(fm.subcategory) : "";
+    const inferred = inferTaxonomyFromRelativePath(fileName, CATEGORY_TAXONOMY, slugify);
+    const categoryName = typeof fm.category === "string" ? fm.category : inferred.category ?? "";
+    const subcategoryName =
+      typeof fm.subcategory === "string" ? fm.subcategory : inferred.subcategory ?? "";
+
+    const catSlug = categoryName ? slugify(categoryName) : "";
+    const subSlug = subcategoryName ? slugify(subcategoryName) : "";
 
     if (catSlug) {
       categorySlugs.add(catSlug);
@@ -119,11 +137,10 @@ async function main() {
       slug,
       fileName,
       title: typeof fm.title === "string" ? fm.title : slug,
-      category: typeof fm.category === "string" ? fm.category : "",
+      category: categoryName,
       categorySlug: catSlug,
-      subcategory: typeof fm.subcategory === "string" ? fm.subcategory : "",
+      subcategory: subcategoryName,
       subcategorySlug: subSlug,
-      cover: typeof fm.cover === "string" ? fm.cover : undefined,
       headingIds,
       links,
       images,
@@ -144,12 +161,7 @@ async function main() {
     }
   };
 
-  for (const [slug, entry] of articleMap.entries()) {
-    if (entry.cover && entry.cover.startsWith("/")) {
-      checkedImages += 1;
-      checkPublicAsset(entry.cover, entry.fileName, "COVER");
-    }
-
+  for (const [, entry] of articleMap.entries()) {
     for (const imgUrl of entry.images) {
       if (imgUrl.startsWith("http://") || imgUrl.startsWith("https://") || imgUrl.startsWith("data:")) {
         continue;
@@ -196,6 +208,7 @@ async function main() {
         continue;
       }
 
+      const slug = entry.slug;
       const articleMatch = normalizedPath.match(/^\/articles\/([a-z0-9-]+)(?:\/raw)?$/);
       if (articleMatch?.[1]) {
         const targetSlug = articleMatch[1];

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import { collectMarkdownFiles } from "../src/lib/markdown/files.ts";
 import { slugify } from "../src/lib/slugify.ts";
 
 const ARTICLES_DIR = path.join(process.cwd(), "content", "articles");
@@ -15,17 +16,17 @@ if (!fs.existsSync(ARTICLES_DIR)) {
   process.exit(1);
 }
 
-const files = fs.readdirSync(ARTICLES_DIR).filter((f) => f.endsWith(".md")).sort();
+const files = collectMarkdownFiles(ARTICLES_DIR);
 const urlList = [];
 
 for (const fileName of files) {
-  const raw = fs.readFileSync(path.join(ARTICLES_DIR, fileName), "utf8");
+  const raw = fs.readFileSync(path.join(ARTICLES_DIR, ...fileName.split("/")), "utf8");
   const parsed = matter(raw);
 
   const slug =
     typeof parsed.data?.slug === "string" && parsed.data.slug
       ? parsed.data.slug
-      : slugify(fileName.replace(/\.md$/i, ""));
+      : slugify(path.posix.basename(fileName, ".md"));
   urlList.push(`${siteUrl}/articles/${slug}`);
 }
 

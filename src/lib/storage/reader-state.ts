@@ -6,7 +6,6 @@ export interface StoredArticleMeta {
   categorySlug: string;
   date: string;
   readingTimeText: string;
-  cover?: string;
   author: string;
   savedAt?: number;
   viewedAt?: number;
@@ -21,6 +20,7 @@ export interface ReadingProgressEntry {
 const BOOKMARKS_KEY = "engineers-log:bookmarks:v1";
 const RECENTLY_VIEWED_KEY = "engineers-log:recent:v1";
 const READING_PROGRESS_KEY = "engineers-log:progress:v1";
+const MAX_PROGRESS_ENTRIES = 30;
 const STORAGE_EVENT = "engineers-log-storage-updated";
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -93,7 +93,12 @@ export function saveReadingProgress(slug: string, scrollY: number, percent: numb
     percent: Math.min(100, Math.max(0, Math.round(percent))),
     updatedAt: Date.now(),
   };
-  safeWrite(READING_PROGRESS_KEY, map);
+
+  const entries = Object.entries(map)
+    .sort(([, a], [, b]) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_PROGRESS_ENTRIES);
+
+  safeWrite(READING_PROGRESS_KEY, Object.fromEntries(entries));
 }
 
 export function clearReadingProgress(slug: string): void {

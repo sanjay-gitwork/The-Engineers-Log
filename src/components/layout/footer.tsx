@@ -18,7 +18,8 @@ export function Footer({ categories }: { categories: CategoryMeta[] }) {
               <span className="text-base font-semibold tracking-tight">{siteConfig.name}</span>
             </Link>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-fg-muted">
-              {siteConfig.description}
+              An independent developer publication sharing clear guides on software engineering, CLI
+              tools, and open source.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-4 text-sm text-fg-muted">
               <a
@@ -138,9 +139,10 @@ export function Footer({ categories }: { categories: CategoryMeta[] }) {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border pt-6 text-xs text-fg-subtle sm:flex-row sm:items-center">
           <p>
-            © {year} {siteConfig.name}. Authored in Markdown, statically rendered with Next.js.
+            © {year} {siteConfig.name} · {siteConfig.defaultAuthor}. Built with Next.js and
+            Markdown.
           </p>
-          <p>Built for clarity, speed, and technical rigor.</p>
+          <p>Zero noise. Practical engineering notes. Learn by building. Share what works.</p>
         </div>
       </div>
     </footer>

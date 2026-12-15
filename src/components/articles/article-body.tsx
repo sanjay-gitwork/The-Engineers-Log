@@ -8,54 +8,28 @@ function decodeBase64Utf8(base64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
+/**
+ * Renders processed article HTML with delegated code-copy / heading-copy actions
+ * and theme-aware Mermaid diagram hydration.
+ */
 export function ArticleBody({ html }: { html: string }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
 
-  // Enhance Shiki code blocks with header bar + language label + copy button, and heading link copy
+  // Delegated click handler for code-block copy buttons and heading anchor copy
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const preNodes = Array.from(container.querySelectorAll<HTMLPreElement>("pre.shiki"));
-    for (const pre of preNodes) {
-      if (pre.parentElement?.classList.contains("code-block-wrapper")) {
-        continue;
-      }
+    const handleClick = async (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
 
-      const wrapper = document.createElement("div");
-      wrapper.className = "code-block-wrapper";
-
-      const header = document.createElement("div");
-      header.className = "code-block-header";
-
-      const meta = document.createElement("div");
-      meta.className = "code-block-meta";
-
-      const lang = pre.getAttribute("data-language") || "text";
-      const title = pre.getAttribute("data-title");
-
-      const langBadge = document.createElement("span");
-      langBadge.className = "code-block-lang";
-      langBadge.textContent = lang;
-      meta.appendChild(langBadge);
-
-      if (title) {
-        const titleSpan = document.createElement("span");
-        titleSpan.className = "code-block-title";
-        titleSpan.textContent = title;
-        meta.appendChild(titleSpan);
-      }
-
-      const copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "code-copy-btn";
-      copyBtn.textContent = "Copy";
-      copyBtn.setAttribute("aria-label", `Copy ${lang} code snippet`);
-
-      copyBtn.addEventListener("click", async () => {
-        const codeEl = pre.querySelector("code");
-        const rawCode = codeEl?.textContent ?? pre.textContent ?? "";
+      const copyBtn = target.closest<HTMLButtonElement>(".code-copy-btn");
+      if (copyBtn) {
+        const wrapper = copyBtn.closest(".code-block-wrapper");
+        const pre = wrapper?.querySelector<HTMLPreElement>("pre");
+        const rawCode = pre?.querySelector("code")?.textContent ?? pre?.textContent ?? "";
         try {
           await navigator.clipboard.writeText(rawCode);
           copyBtn.textContent = "Copied!";
@@ -64,39 +38,25 @@ export function ArticleBody({ html }: { html: string }) {
           }, 1800);
         } catch {
           copyBtn.textContent = "Failed";
+          window.setTimeout(() => {
+            copyBtn.textContent = "Copy";
+          }, 1800);
         }
-      });
+        return;
+      }
 
-      header.appendChild(meta);
-      header.appendChild(copyBtn);
-
-      pre.parentNode?.insertBefore(wrapper, pre);
-      wrapper.appendChild(header);
-      wrapper.appendChild(pre);
-    }
-
-    const headingAnchors = Array.from(
-      container.querySelectorAll<HTMLAnchorElement>("a[data-copy-heading]"),
-    );
-
-    const handleAnchorClick = (event: MouseEvent) => {
-      const anchor = event.currentTarget as HTMLAnchorElement;
-      const id = anchor.getAttribute("data-copy-heading");
-      if (!id) return;
-      const url = `${window.location.origin}${window.location.pathname}#${id}`;
-      navigator.clipboard?.writeText(url).catch(() => {});
-    };
-
-    for (const anchor of headingAnchors) {
-      anchor.addEventListener("click", handleAnchorClick);
-    }
-
-    return () => {
-      for (const anchor of headingAnchors) {
-        anchor.removeEventListener("click", handleAnchorClick);
+      const anchor = target.closest<HTMLAnchorElement>("a[data-copy-heading]");
+      if (anchor) {
+        const id = anchor.getAttribute("data-copy-heading");
+        if (!id) return;
+        const url = `${window.location.origin}${window.location.pathname}#${id}`;
+        navigator.clipboard?.writeText(url).catch(() => {});
       }
     };
-  }, [html]);
+
+    container.addEventListener("click", handleClick);
+    return () => container.removeEventListener("click", handleClick);
+  }, []);
 
   // Render Mermaid diagrams dynamically with current theme
   React.useEffect(() => {
@@ -136,7 +96,12 @@ export function ArticleBody({ html }: { html: string }) {
             node.innerHTML = svg;
           }
         } catch {
-          // Leave clean source fallback intact if syntax is malformed
+          if (!cancelled && !node.querySelector(".mermaid-error-note")) {
+            const notice = document.createElement("p");
+            notice.className = "mermaid-error-note mb-2 text-xs text-fg-subtle";
+            notice.textContent = "Diagram preview unavailable; showing source.";
+            node.prepend(notice);
+          }
         }
       }
     }

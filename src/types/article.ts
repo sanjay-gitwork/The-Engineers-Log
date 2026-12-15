@@ -28,8 +28,6 @@ export interface ArticleFrontmatter {
   category: string;
   subcategory?: string;
   tags: string[];
-  cover?: string;
-  coverAlt?: string;
   featured: boolean;
   readingTime: string | number;
   slug?: string;
@@ -66,8 +64,6 @@ export interface ArticleSummary {
   subcategorySlug?: string;
   tags: string[];
   tagSlugs: Array<{ name: string; slug: string }>;
-  cover?: string;
-  coverAlt: string;
   featured: boolean;
   readingTime: ReadingTimeResult;
   canonicalUrl?: string;

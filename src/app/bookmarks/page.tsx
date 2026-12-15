@@ -2,22 +2,30 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookmarkCheck } from "lucide-react";
 import { BookmarksClient } from "@/components/articles/bookmarks-client";
+import { getAllArticles } from "@/lib/markdown/content";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Bookmarks",
   description: "Your locally saved articles and recent reading history.",
-  alternates: {
-    canonical: "/bookmarks",
-  },
-  robots: {
-    index: false,
-    follow: true,
-  },
-};
+  path: "/bookmarks",
+  noindex: true,
+});
 
 export default function BookmarksPage() {
+  const publishedArticles = getAllArticles().map((article) => ({
+    slug: article.slug,
+    title: article.title,
+    description: article.description,
+    category: article.category,
+    categorySlug: article.categorySlug,
+    date: article.date,
+    readingTimeText: article.readingTime.text,
+    author: article.author,
+  }));
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8">
       <header className="mb-10 flex flex-col justify-between gap-4 border-b border-border pb-8 sm:flex-row sm:items-end">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg-muted">
@@ -44,7 +52,7 @@ export default function BookmarksPage() {
         </div>
       </header>
 
-      <BookmarksClient />
+      <BookmarksClient publishedArticles={publishedArticles} />
     </div>
   );
 }

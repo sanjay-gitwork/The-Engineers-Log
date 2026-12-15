@@ -10,19 +10,26 @@ import {
   authorProfileSchema,
   formatFrontmatterErrors,
 } from "../src/lib/markdown/schema.ts";
+import {
+  collectMarkdownFiles,
+  inferTaxonomyFromRelativePath,
+} from "../src/lib/markdown/files.ts";
+import { CATEGORY_TAXONOMY, siteConfig } from "../src/config/site.ts";
 import { slugify } from "../src/lib/slugify.ts";
 
 const ARTICLES_DIR = path.join(process.cwd(), "content", "articles");
 const AUTHORS_DIR = path.join(process.cwd(), "content", "authors");
-const PUBLIC_DIR = path.join(process.cwd(), "public");
 
 let errors = 0;
 let warnings = 0;
 
+const TITLE_TEMPLATE_SUFFIX_LENGTH = ` | ${siteConfig.name}`.length;
+
 function checkArticleSeo(fileName, data, markdownContent) {
-  if (data.title.length > 60) {
+  const renderedTitleLength = data.title.length + TITLE_TEMPLATE_SUFFIX_LENGTH;
+  if (renderedTitleLength > 60) {
     console.warn(
-      `[SEO WARN] ${fileName}: title is ${data.title.length} chars (>60 may truncate in SERPs).`,
+      `[SEO WARN] ${fileName}: rendered <title> is ${renderedTitleLength} chars (>60 may truncate in SERPs; title is ${data.title.length} chars).`,
     );
     warnings += 1;
   }
@@ -78,11 +85,12 @@ if (!fs.existsSync(ARTICLES_DIR)) {
   process.exit(1);
 }
 
-const files = fs.readdirSync(ARTICLES_DIR).filter((f) => f.endsWith(".md")).sort();
+const files = collectMarkdownFiles(ARTICLES_DIR);
 const seenSlugs = new Map();
+const seenSeriesParts = new Map();
 
 for (const fileName of files) {
-  const fullPath = path.join(ARTICLES_DIR, fileName);
+  const fullPath = path.join(ARTICLES_DIR, ...fileName.split("/"));
   const raw = fs.readFileSync(fullPath, "utf8");
 
   let parsed;
@@ -94,14 +102,25 @@ for (const fileName of files) {
     continue;
   }
 
-  const res = articleFrontmatterSchema.safeParse(parsed.data);
+  const inferred = inferTaxonomyFromRelativePath(fileName, CATEGORY_TAXONOMY, slugify);
+  const frontmatterInput = {
+    ...parsed.data,
+    ...(parsed.data?.category ? {} : inferred.category ? { category: inferred.category } : {}),
+    ...(parsed.data?.subcategory
+      ? {}
+      : inferred.subcategory
+        ? { subcategory: inferred.subcategory }
+        : {}),
+  };
+
+  const res = articleFrontmatterSchema.safeParse(frontmatterInput);
   if (!res.success) {
     console.error(`[ERROR] ${formatFrontmatterErrors(fileName, res.error)}`);
     errors += 1;
     continue;
   }
 
-  const slug = res.data.slug ?? slugify(fileName.replace(/\.md$/i, ""));
+  const slug = res.data.slug ?? slugify(path.posix.basename(fileName, ".md"));
   if (seenSlugs.has(slug)) {
     console.error(
       `[ERROR] ${fileName}: Duplicate slug "${slug}" already defined by "${seenSlugs.get(slug)}"`,
@@ -111,11 +130,18 @@ for (const fileName of files) {
     seenSlugs.set(slug, fileName);
   }
 
-  if (res.data.cover && !res.data.cover.startsWith("http")) {
-    const coverPath = path.join(PUBLIC_DIR, res.data.cover.replace(/^\/+/, ""));
-    if (!fs.existsSync(coverPath)) {
-      console.warn(`[WARN] ${fileName}: Cover "${res.data.cover}" not found in public/`);
-      warnings += 1;
+  if (res.data.series) {
+    const seriesKey = res.data.series.name.trim().toLowerCase();
+    const partsMap = seenSeriesParts.get(seriesKey) ?? new Map();
+    const existingPartFile = partsMap.get(res.data.series.part);
+    if (existingPartFile) {
+      console.error(
+        `[ERROR] ${fileName}: Duplicate series part ${res.data.series.part} for "${res.data.series.name}" (already used by "${existingPartFile}")`,
+      );
+      errors += 1;
+    } else {
+      partsMap.set(res.data.series.part, fileName);
+      seenSeriesParts.set(seriesKey, partsMap);
     }
   }
 

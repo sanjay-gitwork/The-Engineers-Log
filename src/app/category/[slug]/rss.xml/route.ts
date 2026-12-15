@@ -2,8 +2,12 @@ import { siteConfig } from "@/config/site";
 import { getAllCategories, getArticlesByCategory } from "@/lib/markdown/content";
 import { buildRssXml } from "@/lib/seo/feeds";
 
+export const dynamic = "force-static";
+
 export function generateStaticParams() {
-  return getAllCategories().map((cat) => ({ slug: cat.slug }));
+  return getAllCategories()
+    .filter((cat) => cat.count > 0)
+    .map((cat) => ({ slug: cat.slug }));
 }
 
 export async function GET(

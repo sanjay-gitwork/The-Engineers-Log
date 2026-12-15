@@ -7,6 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
+        disallow: ["/?*", "/search-index.json"],
       },
     ],
     sitemap: absoluteUrl("/sitemap.xml"),

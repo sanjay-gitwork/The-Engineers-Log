@@ -9,7 +9,7 @@ export interface ArticleListCardProps {
   slug: string;
   category: string;
   subcategory?: string;
-  author: string;
+  author?: string;
   date: string;
   updated?: string;
   readingTimeText: string;
@@ -19,7 +19,7 @@ export interface ArticleListCardProps {
   renderTag?: (tag: string) => React.ReactNode;
   series?: ArticleSeries;
   showBookmark?: boolean;
-  authorPosition?: "top" | "bottom-right";
+  authorPosition?: "top" | "bottom-right" | "none";
   headingLevel?: "h2" | "h3";
 }
 
@@ -43,7 +43,8 @@ export function ArticleListCard({
   const Heading = headingLevel;
   const isUpdated = Boolean(updated && updated !== date);
   const displayDate = updated || date;
-  const showAuthorBottom = authorPosition === "bottom-right";
+  const showAuthorTop = Boolean(author) && authorPosition === "top";
+  const showAuthorBottom = Boolean(author) && authorPosition === "bottom-right";
 
   return (
     <Link
@@ -59,7 +60,7 @@ export function ArticleListCard({
               <span className="text-fg-muted">{subcategory}</span>
             </>
           )}
-          {!showAuthorBottom && (
+          {showAuthorTop && (
             <>
               <span aria-hidden="true" className="hidden sm:inline">
                 ·
@@ -106,20 +107,16 @@ export function ArticleListCard({
       <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">{description}</p>
 
       {(tags.length > 0 || showAuthorBottom) && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-3 flex items-center justify-between gap-3">
           {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {tags.map((tag, idx) => (
+            <div className="flex max-h-6 flex-1 flex-wrap gap-x-1.5 gap-y-3 overflow-hidden">
+              {tags.map((tag) => (
                 <span
                   key={tag}
-                  className={
-                    idx >= 3
-                      ? "hidden items-center gap-1 rounded bg-surface-elevated px-2 py-0.5 text-xs text-fg-subtle sm:inline-flex"
-                      : "inline-flex items-center gap-1 rounded bg-surface-elevated px-2 py-0.5 text-xs text-fg-subtle"
-                  }
+                  className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded bg-surface-elevated px-2 py-0.5 text-xs leading-4 text-fg-subtle"
                 >
-                  <Tag className="h-2.5 w-2.5" aria-hidden="true" />
-                  {renderTag ? renderTag(tag) : tag}
+                  <Tag className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{renderTag ? renderTag(tag) : tag}</span>
                 </span>
               ))}
             </div>

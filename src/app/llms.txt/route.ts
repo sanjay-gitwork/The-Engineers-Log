@@ -8,6 +8,7 @@ export async function GET() {
   const articles = getAllArticles();
   const categories = getAllCategories();
 
+  const activeCategories = categories.filter((cat) => cat.count > 0);
   const lines: string[] = [
     `# ${siteConfig.name}`,
     "",
@@ -24,7 +25,7 @@ export async function GET() {
     "",
     "## Categories",
     "",
-    ...categories.map(
+    ...activeCategories.map(
       (cat) =>
         `- [${cat.name}](${absoluteUrl(`/category/${cat.slug}`)}): ${cat.description} (${cat.count} articles)`,
     ),
@@ -42,6 +43,7 @@ export async function GET() {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "X-Robots-Tag": "noindex",
     },
   });
 }

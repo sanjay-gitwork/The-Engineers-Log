@@ -52,7 +52,7 @@ export function ReadingProgress() {
           onClick={scrollToTop}
           aria-label="Back to top"
           title="Back to top"
-          className="no-print fixed bottom-20 right-4 z-40 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-elevated text-fg-muted shadow-lg transition-colors hover:border-border-strong hover:text-fg sm:bottom-6 sm:right-6"
+          className="no-print fixed bottom-24 right-4 z-40 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-elevated text-fg-muted shadow-lg transition-colors hover:border-border-strong hover:text-fg sm:bottom-6 sm:right-6"
         >
           <ArrowUp className="h-4 w-4" aria-hidden="true" />
         </button>

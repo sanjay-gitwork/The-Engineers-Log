@@ -12,10 +12,26 @@ import {
 } from "@/lib/storage/reader-state";
 import { formatDate } from "@/lib/utils";
 
-export function BookmarksClient() {
+interface BookmarksClientProps {
+  publishedArticles?: StoredArticleMeta[];
+}
+
+/**
+ * Displays locally saved bookmarks and recent reading history, reconciling
+ * snapshots against currently published articles to prevent stale metadata or 404s.
+ */
+export function BookmarksClient({ publishedArticles = [] }: BookmarksClientProps) {
   const [bookmarks, setBookmarks] = React.useState<StoredArticleMeta[]>([]);
   const [recent, setRecent] = React.useState<StoredArticleMeta[]>([]);
   const [mounted, setMounted] = React.useState(false);
+
+  const publishedMap = React.useMemo(() => {
+    const map = new Map<string, StoredArticleMeta>();
+    for (const article of publishedArticles) {
+      map.set(article.slug, article);
+    }
+    return map;
+  }, [publishedArticles]);
 
   React.useEffect(() => {
     const sync = () => {
@@ -28,6 +44,26 @@ export function BookmarksClient() {
     return subscribeReaderStorage(sync);
   }, []);
 
+  const resolvedBookmarks = React.useMemo(
+    () =>
+      bookmarks.map((item) => {
+        const live = publishedMap.get(item.slug);
+        return {
+          item: live ?? item,
+          available: Boolean(live),
+        };
+      }),
+    [bookmarks, publishedMap],
+  );
+
+  const resolvedRecent = React.useMemo(
+    () =>
+      recent
+        .map((item) => publishedMap.get(item.slug))
+        .filter((item): item is StoredArticleMeta => Boolean(item)),
+    [recent, publishedMap],
+  );
+
   if (!mounted) {
     return (
       <div className="rounded-xl bg-surface p-8 text-sm text-fg-muted">
@@ -38,16 +74,15 @@ export function BookmarksClient() {
 
   return (
     <div className="space-y-14">
-      {/* Saved Bookmarks */}
       <section aria-labelledby="saved-heading">
         <div className="mb-5 flex items-center gap-2">
           <Bookmark className="h-4 w-4 text-accent" aria-hidden="true" />
           <h2 id="saved-heading" className="text-xl font-semibold text-fg">
-            Saved Bookmarks ({bookmarks.length})
+            Saved Bookmarks ({resolvedBookmarks.length})
           </h2>
         </div>
 
-        {bookmarks.length === 0 ? (
+        {resolvedBookmarks.length === 0 ? (
           <div className="rounded-xl bg-surface p-10 text-center">
             <p className="text-sm font-medium text-fg">No saved articles yet.</p>
             <p className="mt-1 text-xs text-fg-muted">
@@ -62,19 +97,25 @@ export function BookmarksClient() {
           </div>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
-            {bookmarks.map((item) => (
+            {resolvedBookmarks.map(({ item, available }) => (
               <li
                 key={item.slug}
                 className="flex flex-col justify-between rounded-xl bg-surface p-5"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <Link
-                      href={`/category/${item.categorySlug}`}
-                      className="font-medium text-accent hover:underline"
-                    >
-                      {item.category}
-                    </Link>
+                    {available ? (
+                      <Link
+                        href={`/category/${item.categorySlug}`}
+                        className="font-medium text-accent hover:underline"
+                      >
+                        {item.category}
+                      </Link>
+                    ) : (
+                      <span className="rounded bg-surface-elevated px-2 py-0.5 font-mono text-fg-subtle">
+                        Unavailable
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => removeBookmark(item.slug)}
@@ -86,12 +127,18 @@ export function BookmarksClient() {
                   </div>
 
                   <h3 className="mt-2 font-semibold text-fg">
-                    <Link href={`/articles/${item.slug}`} className="hover:text-accent">
-                      {item.title}
-                    </Link>
+                    {available ? (
+                      <Link href={`/articles/${item.slug}`} className="hover:text-accent">
+                        {item.title}
+                      </Link>
+                    ) : (
+                      <span className="text-fg-muted">{item.title}</span>
+                    )}
                   </h3>
                   <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-fg-muted">
-                    {item.description}
+                    {available
+                      ? item.description
+                      : "This article has been removed or is no longer published."}
                   </p>
                 </div>
 
@@ -110,22 +157,21 @@ export function BookmarksClient() {
         )}
       </section>
 
-      {/* Recently Viewed */}
       <section aria-labelledby="recent-heading">
         <div className="mb-5 flex items-center gap-2">
           <History className="h-4 w-4 text-accent" aria-hidden="true" />
           <h2 id="recent-heading" className="text-xl font-semibold text-fg">
-            Recently Viewed ({recent.length})
+            Recently Viewed ({resolvedRecent.length})
           </h2>
         </div>
 
-        {recent.length === 0 ? (
+        {resolvedRecent.length === 0 ? (
           <p className="text-sm text-fg-muted">
             Articles you read will appear here automatically for quick resumption.
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-xl bg-surface">
-            {recent.map((item) => (
+            {resolvedRecent.map((item) => (
               <li key={item.slug}>
                 <Link
                   href={`/articles/${item.slug}`}

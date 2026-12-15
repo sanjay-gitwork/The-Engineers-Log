@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowUpRight, Clock, Layers } from "lucide-react";
-import { ArticleCover } from "@/components/ui/article-cover";
 import { BookmarkIndicator } from "@/components/articles/bookmark-indicator";
 import { formatDate, cn } from "@/lib/utils";
 import type { ArticleSummary } from "@/types/article";
@@ -8,13 +7,11 @@ import type { ArticleSummary } from "@/types/article";
 interface ArticleCardProps {
   article: ArticleSummary;
   variant?: "featured" | "standard";
-  priority?: boolean;
 }
 
 export function ArticleCard({
   article,
   variant = "standard",
-  priority = false,
 }: ArticleCardProps) {
   const isFeatured = variant === "featured";
 
@@ -26,21 +23,7 @@ export function ArticleCard({
       )}
     >
       <div>
-        <Link
-          href={`/articles/${article.slug}`}
-          className="hidden focus-visible:rounded-xl sm:block"
-        >
-          <ArticleCover
-            src={article.cover}
-            alt={article.coverAlt}
-            category={article.category}
-            title={article.title}
-            priority={priority}
-            aspectClassName={isFeatured ? "aspect-[16/9]" : "aspect-[16/10]"}
-          />
-        </Link>
-
-        <div className="flex items-center justify-between gap-2 text-xs sm:mt-4">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <Link
               href={`/category/${article.categorySlug}`}

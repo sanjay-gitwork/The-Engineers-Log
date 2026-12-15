@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowUpRight, FolderKanban, Rss } from "lucide-react";
+import { CategoryCard } from "@/components/categories/category-card";
 import { getAllArticles, getAllCategories } from "@/lib/markdown/content";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { buildCollectionPageJsonLd } from "@/lib/seo/structured-data";
 import { absoluteUrl } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Categories",
-  description:
-    "Browse all active engineering categories, topic descriptions, and category-specific RSS feeds.",
-  alternates: {
-    canonical: "/categories",
-  },
-};
+export function generateMetadata(): Metadata {
+  const articles = getAllArticles();
+  return buildPageMetadata({
+    title: "Categories",
+    description:
+      "Browse all active engineering categories, topic descriptions, and category-specific RSS feeds.",
+    path: "/categories",
+    noindex: articles.length === 0,
+  });
+}
 
 export default function CategoriesIndexPage() {
   const categories = getAllCategories();
@@ -22,14 +24,16 @@ export default function CategoriesIndexPage() {
     description:
       "Browse all active engineering categories, subcategories, and category-specific RSS feeds.",
     url: absoluteUrl("/categories"),
-    items: categories.map((cat) => ({
-      name: cat.name,
-      url: absoluteUrl(`/category/${cat.slug}`),
-    })),
+    items: categories
+      .filter((cat) => cat.count > 0)
+      .map((cat) => ({
+        name: cat.name,
+        url: absoluteUrl(`/category/${cat.slug}`),
+      })),
   });
 
   return (
-    <div className="mx-auto max-w-screen-2xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-screen-2xl px-4 pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
@@ -45,73 +49,9 @@ export default function CategoriesIndexPage() {
         </p>
       </header>
 
-      <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {categories.map((category) => (
-          <article
-            key={category.slug}
-            aria-labelledby={`cat-${category.slug}`}
-            className="group flex flex-col justify-between rounded-xl bg-surface p-6 transition-colors hover:bg-surface-hover"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-surface-elevated text-accent">
-                  <FolderKanban className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="rounded-md bg-surface-elevated px-2.5 py-1 font-mono text-xs text-fg-muted">
-                  {category.count} {category.count === 1 ? "article" : "articles"}
-                </span>
-              </div>
-
-              <h2 id={`cat-${category.slug}`} className="mt-4 text-lg font-semibold tracking-tight text-fg">
-                <Link
-                  href={`/category/${category.slug}`}
-                  className="inline-flex items-center gap-1 transition-colors group-hover:text-accent"
-                >
-                  <span>{category.name}</span>
-                  <ArrowUpRight
-                    className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </h2>
-
-              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-fg-muted">
-                {category.description}
-              </p>
-
-              {category.subcategories.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {category.subcategories.map((sub) => (
-                    <Link
-                      key={sub.slug}
-                      href={`/category/${category.slug}/${sub.slug}`}
-                      className="rounded-md bg-surface-elevated px-2 py-0.5 text-xs font-medium text-fg-muted transition-colors hover:text-accent"
-                    >
-                      {sub.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs">
-              <Link
-                href={`/category/${category.slug}`}
-                className="font-medium text-accent hover:underline"
-              >
-                Explore topic →
-              </Link>
-              <a
-                href={`/category/${category.slug}/rss.xml`}
-                title={`${category.name} RSS feed`}
-                aria-label={`${category.name} RSS feed`}
-                className="inline-flex items-center gap-1 text-fg-subtle transition-colors hover:text-fg"
-              >
-                <Rss className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                RSS
-              </a>
-            </div>
-          </article>
+          <CategoryCard key={category.slug} category={category} />
         ))}
       </div>
     </div>

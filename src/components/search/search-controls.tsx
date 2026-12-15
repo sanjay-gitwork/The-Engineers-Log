@@ -38,6 +38,8 @@ export function Highlight({ text, query }: { text: string; query: string }) {
 interface SearchInputWithTopicsProps {
   query: string;
   onQueryChange: (nextQuery: string) => void;
+  onSearchFocus?: () => void;
+  quickTopics?: readonly string[];
   placeholder?: string;
   ariaLabel?: string;
   rightSlot?: React.ReactNode;
@@ -46,6 +48,8 @@ interface SearchInputWithTopicsProps {
 export function SearchInputWithTopics({
   query,
   onQueryChange,
+  onSearchFocus,
+  quickTopics = QUICK_TOPICS,
   placeholder = "Search titles, descriptions, full article content, categories, or tags...",
   ariaLabel = "Search publication articles",
   rightSlot,
@@ -61,6 +65,7 @@ export function SearchInputWithTopics({
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
+          onFocus={onSearchFocus}
           placeholder={placeholder}
           aria-label={ariaLabel}
           className="h-12 w-full rounded-xl border border-border bg-surface-elevated pl-11 pr-11 text-sm text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none"
@@ -78,27 +83,29 @@ export function SearchInputWithTopics({
       </div>
 
       <div className="mt-3.5 flex flex-col gap-2.5 text-xs sm:mt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-fg-subtle">Quick topics:</span>
-          {QUICK_TOPICS.map((term) => {
-            const isActive = query.trim().toLowerCase() === term.toLowerCase();
-            return (
-              <button
-                key={term}
-                type="button"
-                onClick={() => onQueryChange(term)}
-                className={cn(
-                  "rounded-md border px-2.5 py-1 transition-colors",
-                  isActive
-                    ? "border-accent bg-accent-muted font-medium text-accent"
-                    : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg",
-                )}
-              >
-                {term}
-              </button>
-            );
-          })}
-        </div>
+        {quickTopics.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span className="text-fg-subtle">Quick topics:</span>
+            {quickTopics.map((term) => {
+              const isActive = query.trim().toLowerCase() === term.toLowerCase();
+              return (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => onQueryChange(term)}
+                  className={cn(
+                    "rounded-md border px-2.5 py-1 transition-colors",
+                    isActive
+                      ? "border-accent bg-accent-muted font-medium text-accent"
+                      : "border-border bg-surface text-fg-muted hover:border-border-strong hover:text-fg",
+                  )}
+                >
+                  {term}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {rightSlot && <div className="w-full shrink-0 sm:w-auto">{rightSlot}</div>}
       </div>

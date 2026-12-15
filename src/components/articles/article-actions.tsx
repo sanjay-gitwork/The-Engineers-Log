@@ -18,9 +18,29 @@ interface ArticleActionsProps {
 }
 
 export function ArticleViewTracker({ article }: { article: StoredArticleMeta }) {
+  const {
+    slug,
+    title,
+    description,
+    category,
+    categorySlug,
+    date,
+    readingTimeText,
+    author,
+  } = article;
+
   React.useEffect(() => {
-    recordArticleView(article);
-  }, [article]);
+    recordArticleView({
+      slug,
+      title,
+      description,
+      category,
+      categorySlug,
+      date,
+      readingTimeText,
+      author,
+    });
+  }, [slug, title, description, category, categorySlug, date, readingTimeText, author]);
 
   return null;
 }
@@ -31,7 +51,7 @@ export function ArticleActions({
   iconOnly = false,
 }: ArticleActionsProps) {
   const [bookmarked, setBookmarked] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
+  const [copyStatus, setCopyStatus] = React.useState<"idle" | "copied" | "failed">("idle");
   const [shareOpen, setShareOpen] = React.useState(false);
   const shareRef = React.useRef<HTMLDivElement>(null);
 
@@ -69,10 +89,11 @@ export function ArticleActions({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(articleUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopyStatus("copied");
+      window.setTimeout(() => setCopyStatus("idle"), 2000);
     } catch {
-      // Clipboard API unavailable
+      setCopyStatus("failed");
+      window.setTimeout(() => setCopyStatus("idle"), 2000);
     }
   };
 
@@ -107,12 +128,26 @@ export function ArticleActions({
         <button
           type="button"
           onClick={handleCopyLink}
-          aria-label={copied ? "Article link copied" : "Copy article link"}
-          title={copied ? "Copied link" : "Copy link"}
+          aria-label={
+            copyStatus === "copied"
+              ? "Article link copied"
+              : copyStatus === "failed"
+                ? "Failed to copy article link"
+                : "Copy article link"
+          }
+          title={
+            copyStatus === "copied"
+              ? "Copied link"
+              : copyStatus === "failed"
+                ? "Copy failed"
+                : "Copy link"
+          }
           className={iconButtonClass}
         >
-          {copied ? (
+          {copyStatus === "copied" ? (
             <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          ) : copyStatus === "failed" ? (
+            <Link2 className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
           ) : (
             <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
           )}
@@ -211,10 +246,15 @@ export function ArticleActions({
         onClick={handleCopyLink}
         className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
       >
-        {copied ? (
+        {copyStatus === "copied" ? (
           <>
             <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
             Copied link
+          </>
+        ) : copyStatus === "failed" ? (
+          <>
+            <Link2 className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
+            Copy failed
           </>
         ) : (
           <>

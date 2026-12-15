@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FolderKanban, Rss } from "lucide-react";
+import { CategoryArticlesGrid } from "@/components/categories/category-articles-grid";
+import { SubcategoryFilterBar } from "@/components/categories/subcategory-filter-bar";
 import { getAllCategories, getArticlesByCategory } from "@/lib/markdown/content";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { buildBreadcrumbJsonLd, buildCollectionPageJsonLd } from "@/lib/seo/structured-data";
 import { absoluteUrl } from "@/lib/utils";
-import { ArticleCard } from "@/components/articles/article-card";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -17,18 +19,17 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const { category } = getArticlesByCategory(slug);
+  const { category, articles } = getArticlesByCategory(slug);
   if (!category) {
     return { title: "Category Not Found" };
   }
 
-  return {
+  return buildPageMetadata({
     title: category.name,
     description: category.description,
-    alternates: {
-      canonical: `/category/${category.slug}`,
-    },
-  };
+    path: `/category/${category.slug}`,
+    noindex: articles.length === 0,
+  });
 }
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
@@ -53,7 +54,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   ]);
 
   return (
-    <div className="mx-auto max-w-screen-2xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-screen-2xl px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-6 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
@@ -70,7 +71,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         All articles
       </Link>
 
-      <header className="mt-6 border-b border-border pb-8">
+      <header className="mt-4 border-b border-border pb-8">
         <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-accent">
           <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
           Category Archive
@@ -83,38 +84,21 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           <p className="font-mono text-xs text-fg-subtle">
             {articles.length} published {articles.length === 1 ? "article" : "articles"}
           </p>
-          <a
-            href={`/category/${category.slug}/rss.xml`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
-          >
-            <Rss className="h-3 w-3 text-accent" aria-hidden="true" />
-            Category RSS
-          </a>
+          {articles.length > 0 && (
+            <a
+              href={`/category/${category.slug}/rss.xml`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+            >
+              <Rss className="h-3 w-3 text-accent" aria-hidden="true" />
+              Category RSS
+            </a>
+          )}
         </div>
 
-        {category.subcategories.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="rounded-lg border border-accent bg-accent px-3 py-1 text-xs font-medium text-accent-fg">
-              All ({articles.length})
-            </span>
-            {category.subcategories.map((sub) => (
-              <Link
-                key={sub.slug}
-                href={`/category/${category.slug}/${sub.slug}`}
-                className="rounded-lg border border-border bg-surface px-3 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
-              >
-                {sub.name} ({sub.count})
-              </Link>
-            ))}
-          </div>
-        )}
+        {category.subcategories.length > 0 && <SubcategoryFilterBar category={category} />}
       </header>
 
-      <div className="mt-10 grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {articles.map((article) => (
-          <ArticleCard key={article.slug} article={article} />
-        ))}
-      </div>
+      <CategoryArticlesGrid articles={articles} topicName={category.name} />
     </div>
   );
 }

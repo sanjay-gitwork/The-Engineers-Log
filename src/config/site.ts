@@ -3,26 +3,107 @@ export interface NavItem {
   href: string;
 }
 
+export interface CategoryTaxonomyEntry {
+  name: string;
+  subcategories: readonly string[];
+}
+
 export const CATEGORY_DESCRIPTIONS: Record<string, string> = {
-  Web: "Browser architecture, rendering strategies, React Server Components, frameworks, and modern web standards.",
-  AI: "Applied LLM systems, retrieval pipelines, evaluation harnesses, inference optimization, and production AI.",
+  "AI Dev Tools":
+    "AI coding assistants, agentic editors, model hubs, prompt workflows, and LLM-augmented development.",
+  Frameworks:
+    "Full-stack, backend, frontend, and styling frameworks for building scalable production applications.",
+  Libraries:
+    "Composable UI, animation, visualization, and 3D rendering libraries for modern software interfaces.",
+  "Open Source":
+    "Contributing workflows, open-source software licensing, community governance, and learning resources.",
   Programming:
     "Type systems, compiler ergonomics, language design patterns, concurrency, and maintainable software.",
-  Cloud:
-    "Containers, edge caching, reproducible builds, CI/CD pipelines, Kubernetes, and cloud infrastructure.",
-  Security:
-    "Application security, zero-trust architecture, supply-chain hardening, authentication, and threat modeling.",
-  Engineering:
-    "Distributed systems, API contracts, database scaling, architectural decisions, and resilient backends.",
-  OpenSource:
-    "Maintainer workflows, governance, semantic versioning, release automation, and community ecosystems.",
-  Tooling:
-    "Git workflows, terminal productivity, build tooling, testing infrastructure, and developer experience.",
-  Data:
-    "Query engines, database indexing, streaming pipelines, analytical warehousing, and storage formats.",
-  Systems:
-    "Operating system internals, memory management, filesystems, scheduling, and compiler engineering.",
+  Tools:
+    "Code editors, IDEs, version-control platforms, terminals, and shells for daily engineering workflows.",
+  Web: "Browser architecture, rendering strategies, React Server Components, frameworks, and modern web standards.",
 };
+
+export const CATEGORY_TAXONOMY: readonly CategoryTaxonomyEntry[] = [
+  {
+    name: "AI Dev Tools",
+    subcategories: [
+      "ChatGPT",
+      "Claude",
+      "Cursor",
+      "Gemini",
+      "GitHub Copilot",
+      "Hugging Face",
+    ],
+  },
+  {
+    name: "Frameworks",
+    subcategories: [
+      "Angular",
+      "Bootstrap",
+      "Django",
+      "Express.js",
+      "Fastify",
+      "Flask",
+      "Laravel",
+      "Materialize CSS",
+      "NestJS",
+      "Next.js",
+      "Tailwind CSS",
+    ],
+  },
+  {
+    name: "Libraries",
+    subcategories: ["D3.js", "Framer Motion", "jQuery", "React", "Three.js"],
+  },
+  {
+    name: "Open Source",
+    subcategories: [
+      "Community",
+      "Contribution",
+      "Learning Resources",
+      "Licensing",
+    ],
+  },
+  {
+    name: "Programming",
+    subcategories: [
+      "C",
+      "C++",
+      "Java",
+      "JavaScript",
+      "PHP",
+      "Python",
+      "R",
+      "Rust",
+      "TypeScript",
+    ],
+  },
+  {
+    name: "Tools",
+    subcategories: [
+      "Android Studio",
+      "GitHub",
+      "GitLab",
+      "PowerShell",
+      "Sublime Text",
+      "Visual Studio Code",
+      "Windows Terminal",
+    ],
+  },
+  {
+    name: "Web",
+    subcategories: ["CSS", "HTML", "JSON", "Markdown", "Sass / SCSS", "XML"],
+  },
+];
+
+const resolvedSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000");
 
 export const siteConfig = {
   name: "The Engineer's Log",
@@ -30,10 +111,9 @@ export const siteConfig = {
   tagline: "Engineering logs on software development, AI systems, and architecture.",
   description:
     "An independent engineering publication for software developers, AI builders, and systems architects. Deep technical guides written in Markdown—covering software development, TypeScript, AI systems, DevOps, and scalable APIs.",
-  url: process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "http://localhost:3000",
+  url: resolvedSiteUrl.replace(/\/+$/, ""),
   locale: "en-US",
   defaultAuthor: "Sanjay Kumar",
-  featuredCount: 3,
   navigation: [
     { label: "Home", href: "/" },
     { label: "Categories", href: "/categories" },

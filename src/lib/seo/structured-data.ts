@@ -3,6 +3,8 @@ import { absoluteUrl } from "@/lib/utils";
 import type { Article, ArticleFaqItem, AuthorProfile } from "@/types/article";
 
 export function buildWebsiteJsonLd() {
+  const sameAs = [siteConfig.social.github, siteConfig.social.twitter].filter(Boolean);
+
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -12,6 +14,13 @@ export function buildWebsiteJsonLd() {
         name: siteConfig.name,
         url: siteConfig.url,
         description: siteConfig.description,
+        logo: {
+          "@type": "ImageObject",
+          url: absoluteUrl("/logo.png"),
+          width: 512,
+          height: 512,
+        },
+        ...(sameAs.length > 0 ? { sameAs } : {}),
       },
       {
         "@type": "WebSite",
@@ -30,8 +39,8 @@ export function buildWebsiteJsonLd() {
 
 export function buildArticleJsonLd(article: Article) {
   const articleUrl = absoluteUrl(`/articles/${article.slug}`);
+  const canonicalUrl = article.canonicalUrl ?? articleUrl;
   const ogImageUrl = absoluteUrl(`/articles/${article.slug}/opengraph-image`);
-  const coverUrl = article.cover ? absoluteUrl(article.cover) : undefined;
   const authorUrl = absoluteUrl(`/author/${article.authorSlug}`);
 
   return {
@@ -40,8 +49,8 @@ export function buildArticleJsonLd(article: Article) {
     headline: article.title,
     description: article.description,
     inLanguage: siteConfig.locale,
-    datePublished: article.date,
-    dateModified: article.updated ?? article.date,
+    datePublished: new Date(article.date).toISOString(),
+    dateModified: new Date(article.updated ?? article.date).toISOString(),
     author: {
       "@type": "Person",
       "@id": `${authorUrl}#person`,
@@ -56,18 +65,19 @@ export function buildArticleJsonLd(article: Article) {
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": articleUrl,
+      "@id": canonicalUrl,
     },
-    url: articleUrl,
+    url: canonicalUrl,
     articleSection: article.subcategory
       ? `${article.category} / ${article.subcategory}`
       : article.category,
     keywords: article.tags.join(", "),
     wordCount: article.readingTime.words,
-    image: coverUrl ? [coverUrl, ogImageUrl] : [ogImageUrl],
+    timeRequired: `PT${article.readingTime.minutes}M`,
+    image: [ogImageUrl],
     speakable: {
       "@type": "SpeakableSpecification",
-      cssSelector: ["h1", ".editorial-prose p:first-of-type"],
+      cssSelector: ["h1", "[data-article-summary]"],
     },
     ...(article.series
       ? {

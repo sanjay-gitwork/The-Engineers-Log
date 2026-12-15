@@ -75,12 +75,11 @@
 
 .editorial-heading {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .heading-anchor {
+  display: inline-block;
+  margin-left: 0.45rem;
   opacity: 0;
   color: var(--fg-subtle);
   text-decoration: none;

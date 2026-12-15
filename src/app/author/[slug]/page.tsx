@@ -3,8 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, User } from "lucide-react";
 import { getAllArticles, getAllAuthors, getAuthorBySlug } from "@/lib/markdown/content";
-import { buildAuthorProfileJsonLd } from "@/lib/seo/structured-data";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildAuthorProfileJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo/structured-data";
 import { ArticleCard } from "@/components/articles/article-card";
+import { absoluteUrl } from "@/lib/utils";
 
 interface AuthorPageProps {
   params: Promise<{ slug: string }>;
@@ -20,18 +22,17 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: AuthorPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const { author } = getAuthorBySlug(slug);
+  const { author, articles } = getAuthorBySlug(slug);
   if (!author) {
     return { title: "Author Not Found" };
   }
 
-  return {
+  return buildPageMetadata({
     title: author.name,
     description: `${author.role} — ${author.bio}`,
-    alternates: {
-      canonical: `/author/${author.id}`,
-    },
-  };
+    path: `/author/${author.id}`,
+    noindex: articles.length === 0,
+  });
 }
 
 export default async function AuthorProfilePage({ params }: AuthorPageProps) {
@@ -43,12 +44,20 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
   }
 
   const profileJsonLd = buildAuthorProfileJsonLd(author);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: author.name, url: absoluteUrl(`/author/${author.id}`) },
+  ]);
 
   return (
-    <div className="mx-auto max-w-screen-2xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-screen-2xl px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-6 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <Link
         href="/"
@@ -58,7 +67,7 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
         All articles
       </Link>
 
-      <header className="mt-6 border-b border-border pb-8">
+      <header className="mt-4 border-b border-border pb-8">
         <div className="inline-flex items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-accent">
           <User className="h-3.5 w-3.5" aria-hidden="true" />
           {author.role}

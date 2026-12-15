@@ -3,14 +3,13 @@ import Link from "next/link";
 import { ArrowRight, Code2, FileText, Layers, ShieldCheck } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getAllArticles, getAllAuthors, getAllCategories } from "@/lib/markdown/content";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About",
   description: `Learn about ${siteConfig.name}, our Markdown-first publishing workflow, editorial standards, and engineering contributors.`,
-  alternates: {
-    canonical: "/about",
-  },
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   const authors = getAllAuthors();
@@ -18,7 +17,7 @@ export default function AboutPage() {
   const categories = getAllCategories();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8">
       <header className="border-b border-border pb-8">
         <p className="font-mono text-xs uppercase tracking-wider text-accent">Publication</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-fg sm:text-4xl">

@@ -17,7 +17,7 @@ export async function GET(
     return new Response("Article not found", { status: 404 });
   }
 
-  const filePath = path.join(process.cwd(), "content", "articles", article.fileName);
+  const filePath = path.join(process.cwd(), "content", "articles", ...article.fileName.split("/"));
   if (!fs.existsSync(filePath)) {
     return new Response("Markdown source not found", { status: 404 });
   }
@@ -29,6 +29,7 @@ export async function GET(
       "Content-Type": "text/markdown; charset=utf-8",
       "Content-Disposition": `attachment; filename="${article.slug}.md"`,
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "X-Robots-Tag": "noindex",
     },
   });
 }

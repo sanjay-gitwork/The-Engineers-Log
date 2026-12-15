@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Hash } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getAllTags, getArticlesByTag } from "@/lib/markdown/content";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildBreadcrumbJsonLd, buildCollectionPageJsonLd } from "@/lib/seo/structured-data";
 import { ArticleCard } from "@/components/articles/article-card";
+import { absoluteUrl } from "@/lib/utils";
 
 interface TagPageProps {
   params: Promise<{ slug: string }>;
@@ -21,17 +24,12 @@ export async function generateMetadata({ params }: TagPageProps): Promise<Metada
     return { title: "Tag Not Found" };
   }
 
-  return {
+  return buildPageMetadata({
     title: `#${tag.name}`,
     description: `Articles tagged with ${tag.name} on ${siteConfig.name}.`,
-    alternates: {
-      canonical: `/tag/${tag.slug}`,
-    },
-    robots:
-      tag.count < 2
-        ? { index: false, follow: true }
-        : { index: true, follow: true },
-  };
+    path: `/tag/${tag.slug}`,
+    noindex: tag.count < 2,
+  });
 }
 
 export default async function TagPage({ params }: TagPageProps) {
@@ -42,8 +40,28 @@ export default async function TagPage({ params }: TagPageProps) {
     notFound();
   }
 
+  const tagUrl = absoluteUrl(`/tag/${tag.slug}`);
+  const collectionJsonLd = buildCollectionPageJsonLd({
+    name: `#${tag.name}`,
+    description: `Articles tagged with ${tag.name} on ${siteConfig.name}.`,
+    url: tagUrl,
+    items: articles.map((a) => ({ name: a.title, url: absoluteUrl(`/articles/${a.slug}`) })),
+  });
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: absoluteUrl("/") },
+    { name: `#${tag.name}`, url: tagUrl },
+  ]);
+
   return (
-    <div className="mx-auto max-w-screen-2xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+    <div className="mx-auto max-w-screen-2xl px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <Link
         href="/"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-fg"
@@ -52,7 +70,7 @@ export default async function TagPage({ params }: TagPageProps) {
         All articles
       </Link>
 
-      <header className="mt-6 border-b border-border pb-8">
+      <header className="mt-4 border-b border-border pb-8">
         <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-accent">
           <Hash className="h-3.5 w-3.5" aria-hidden="true" />
           Tag Archive

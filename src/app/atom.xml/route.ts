@@ -1,6 +1,8 @@
 import { getAllArticles } from "@/lib/markdown/content";
 import { buildAtomXml } from "@/lib/seo/feeds";
 
+export const dynamic = "force-static";
+
 export async function GET() {
   const articles = getAllArticles();
   const atomXml = buildAtomXml(articles, { feedPath: "/atom.xml" });
